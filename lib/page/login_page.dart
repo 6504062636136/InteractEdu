@@ -1,9 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:interact/page/home_page.dart';
-import 'signup_page.dart'; // นำเข้า SignUpPage
 import 'dart:async';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:interact/page/home_page.dart';
+import 'signup_page.dart';
+
+// ถ้ารันบน Chrome:
+//const String kLoginUrl = 'http://localhost/flutter_login/login.php';
+// ถ้ารันบนอุปกรณ์จริง ให้เปลี่ยนเป็น IP ของพีซี เช่น:
+const String kLoginUrl = 'http://192.168.1.23/flutter_login/login.php';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({Key? key}) : super(key: key);
@@ -14,41 +19,66 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _obscureText = true;
-  Future<void> _login() async {
-    String url = 'http://localhost/flutter_login/login.php';
-    final response = await http.post(
-      Uri.parse(url),
-      body: {
-        'email': _emailController.text,
-        'password': _passwordController.text,
-        'email': _emailController.text,
-      },
-    );
+  bool _loading = false;
 
-    if (response.statusCode == 200) {
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _loading = true);
+    try {
+      final response = await http
+          .post(
+            Uri.parse(kLoginUrl),
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: {
+              'email': _emailController.text.trim(),
+              'password': _passwordController.text,
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Server error (${response.statusCode})')),
+        );
+        return;
+      }
+
       final data = jsonDecode(response.body);
-      if (data['success']) {
-        // Login successful
+
+      // ✅ ให้ตรงกับ login.php ที่คืน {"status":"ok", ...}
+      if (data is Map && data['status'] == 'ok') {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomePage()),
         );
       } else {
-        // Show error message
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(data['message'] ?? 'Login failed')),
-        );
+        final msg = (data is Map ? (data['message'] ?? 'Login failed') : 'Login failed');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg.toString())));
       }
-    } else {
-      // Show error message
+    } on TimeoutException {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Server error')),
+        const SnackBar(content: Text('หมดเวลาเชื่อมต่อ (timeout)')),
       );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('เกิดข้อผิดพลาด: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -63,197 +93,100 @@ class _LoginPageState extends State<LoginPage> {
               color: const Color(0xFF2B2D42),
               alignment: Alignment.bottomLeft,
               padding: const EdgeInsets.only(left: 24.0, bottom: 24.0),
-              child: const Text(
-                'Log In',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 32.0,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              child: const Text('Log In',
+                  style: TextStyle(color: Colors.white, fontSize: 32.0, fontWeight: FontWeight.bold)),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24.0,
-                vertical: 16.0,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
               child: Form(
                 key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 16.0),
-                    const Text(
-                      'Your Email',
-                      style: TextStyle(fontSize: 14.0, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 8.0),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(color: Colors.black),
-                      decoration: InputDecoration(
-                        hintText: 'example@mail.com',
-                        hintStyle: TextStyle(color: Colors.grey.shade400),
-                        filled: true,
-                        fillColor: Colors.grey.shade100,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty)
-                          return 'Please enter email';
-                        if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value))
-                          return 'Invalid email';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16.0),
-                    const Text(
-                      'Password',
-                      style: TextStyle(fontSize: 14.0, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 8.0),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscureText,
-                      style: const TextStyle(color: Colors.black),
-                      decoration: InputDecoration(
-                        hintText: '********',
-                        hintStyle: TextStyle(color: Colors.grey.shade400),
-                        filled: true,
-                        fillColor: Colors.grey.shade100,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                          borderSide: BorderSide.none,
-                        ),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscureText
-                                ? Icons.visibility_off
-                                : Icons.visibility,
-                            color: Colors.grey,
-                          ),
-                          onPressed: () =>
-                              setState(() => _obscureText = !_obscureText),
-                        ),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty)
-                          return 'Please enter password';
-                        if (value.length < 6) return 'Password too short';
-                        return null;
-                      },
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () {},
-                        child: const Text(
-                          'Forget password?',
-                          style: TextStyle(color: Colors.grey),
-                        ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const SizedBox(height: 16.0),
+                  const Text('Your Email', style: TextStyle(fontSize: 14.0, color: Colors.grey)),
+                  const SizedBox(height: 8.0),
+                  TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      hintText: 'example@mail.com',
+                      hintStyle: TextStyle(color: Colors.grey.shade400),
+                      filled: true,
+                      fillColor: Colors.grey.shade100,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8.0),
+                        borderSide: BorderSide.none,
                       ),
                     ),
-                    const SizedBox(height: 16.0),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF3F51B5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14.0),
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Please enter email';
+                      if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) return 'Invalid email';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16.0),
+                  const Text('Password', style: TextStyle(fontSize: 14.0, color: Colors.grey)),
+                  const SizedBox(height: 8.0),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _obscureText,
+                    decoration: InputDecoration(
+                      hintText: '********',
+                      hintStyle: TextStyle(color: Colors.grey.shade400),
+                      filled: true,
+                      fillColor: Colors.grey.shade100,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8.0),
+                        borderSide: BorderSide.none,
                       ),
-                      /*onPressed: () {
-                        if (_formKey.currentState!.validate()) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const HomePage()),
-                          );
-                        }
-                      },
-                      child: const Text(
-                        'Log In',
-                        style: TextStyle(fontSize: 18.0, color: Colors.white),
-                      ),
-                    ),*/
-                      onPressed: () {
-                        // นำทางไปหน้า HomePage โดยไม่ต้องล็อกอิน
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const HomePage()),
-                        );
-                      },
-                      child: const Text(
-                        'Log In',
-                        style: TextStyle(fontSize: 18.0, color: Colors.white),
+                      suffixIcon: IconButton(
+                        icon: Icon(_obscureText ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
+                        onPressed: () => setState(() => _obscureText = !_obscureText),
                       ),
                     ),
-
-                    const SizedBox(height: 12.0),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text("Don't have an account? "),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const SignUpPage(),
-                              ),
-                            );
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return 'Please enter password';
+                      if (v.length < 6) return 'Password too short';
+                      return null;
+                    },
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {},
+                      child: const Text('Forget password?', style: TextStyle(color: Colors.grey)),
+                    ),
+                  ),
+                  const SizedBox(height: 16.0),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF3F51B5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
+                      padding: const EdgeInsets.symmetric(vertical: 14.0),
+                    ),
+                    onPressed: _loading
+                        ? null
+                        : () {
+                            if (_formKey.currentState!.validate()) _login(); // ✅ เรียก _login ที่นี่
                           },
-                          child: const Text(
-                            'Sign up',
-                            style: TextStyle(
-                              color: Color(0xFF3F51B5),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: _loading
+                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Log In', style: TextStyle(fontSize: 18.0, color: Colors.white)),
+                  ),
+                  const SizedBox(height: 12.0),
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Text("Don't have an account? "),
+                    GestureDetector(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SignUpPage())),
+                      child: const Text('Sign up',
+                          style: TextStyle(color: Color(0xFF3F51B5), fontWeight: FontWeight.bold)),
                     ),
-                    const SizedBox(height: 24.0),
-                    const Center(
-                      child: Text(
-                        '— or login with —',
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                    ),
-                    const SizedBox(height: 16.0),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          icon: Image.asset('assets/google.png'),
-                          iconSize: 40,
-                          onPressed: () {},
-                        ),
-                        const SizedBox(width: 24.0),
-                        IconButton(
-                          icon: Image.asset('assets/facebook.png'),
-                          iconSize: 40,
-                          onPressed: () {},
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ]),
+                ]),
               ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
   }
 }
