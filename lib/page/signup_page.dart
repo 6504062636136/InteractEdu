@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:interact/main.dart';
+import 'package:interact/page/home_page.dart';
 import 'package:interact/page/phoneaut.dart';
 import 'phoneaut.dart';
 
@@ -18,6 +22,24 @@ class _SignUpPageState extends State<SignUpPage> {
   bool _obscureText = true;
   bool _agreeTerms = false;
 
+    Future<void> _login() async {
+    String url = 'http://localhost/flutter_login/register.php';
+    final response = await http.post(
+      Uri.parse(url),
+      body: {
+        'name': _nameController.text,
+        'email': _emailController.text,
+        'password': _passwordController.text,
+        'confirm': _confirmController.text,
+      },
+    );
+    var data = json.decode(response.body);
+    if(data == "Error"){
+      Navigator.pushNamed(context, 'signup');
+  }else{
+    Navigator.pushNamed(context, 'home');
+  }
+  }
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -71,6 +93,7 @@ class _SignUpPageState extends State<SignUpPage> {
                           borderSide: BorderSide.none,
                         ),
                       ),
+                      controller: password,
                       validator: (value) => (value == null || value.isEmpty)
                           ? 'Please enter your name'
                           : null,
@@ -204,12 +227,21 @@ class _SignUpPageState extends State<SignUpPage> {
                       ),
                       onPressed: _agreeTerms
                           ? () {
-                              if (_formKey.currentState!.validate()) {
+                            /*  if (_formKey.currentState!.validate()) {
                                 // นำทางไปหน้า Phone Authentication
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) => const PhoneInputPage(),
+                                  ),
+                                );
+                              }*/
+                            if (_formKey.currentState!.validate()) {
+                                // นำทางไปหน้า Phone Authentication
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const HomePage(),
                                   ),
                                 );
                               }
