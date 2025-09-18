@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:interact/page/home_page.dart';
+import 'package:interact/page/user.dart';
 import 'signup_page.dart';
 
-// ถ้ารันบน Chrome:
-//const String kLoginUrl = 'http://localhost/flutter_login/login.php';
-// ถ้ารันบนอุปกรณ์จริง ให้เปลี่ยนเป็น IP ของพีซี เช่น:
-const String kLoginUrl = 'http://192.168.1.23/flutter_login/login.php';
+//const String kLoginUrl = 'http://192.168.56.1/flutter_login/login.php'; 
+const String kLoginUrl = 'http://192.168.1.39/flutter_login/login.php'; 
+// บน emulator ให้ใช้ 10.0.2.2 แทน 192.168.x.x
 
 class LoginPage extends StatefulWidget {
   const LoginPage({Key? key}) : super(key: key);
@@ -40,6 +40,9 @@ class _LoginPageState extends State<LoginPage> {
           )
           .timeout(const Duration(seconds: 15));
 
+      print('Response status: ${response.statusCode}');
+      print('Response body: ${response.body}');
+
       if (response.statusCode != 200) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Server error (${response.statusCode})')),
@@ -49,15 +52,25 @@ class _LoginPageState extends State<LoginPage> {
 
       final data = jsonDecode(response.body);
 
-      // ✅ ให้ตรงกับ login.php ที่คืน {"status":"ok", ...}
       if (data is Map && data['status'] == 'ok') {
+        // แสดง SnackBar ยืนยันก่อนย้ายหน้า
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Login OK – กำลังไปหน้า HomePage…')),
+        );
+
+        // บันทึกสถานะการล็อกอิน
+        await User.setsignin(true);
+
+        // ย้ายไปหน้า HomePage
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomePage()),
         );
       } else {
         final msg = (data is Map ? (data['message'] ?? 'Login failed') : 'Login failed');
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg.toString())),
+        );
       }
     } on TimeoutException {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -166,7 +179,7 @@ class _LoginPageState extends State<LoginPage> {
                     onPressed: _loading
                         ? null
                         : () {
-                            if (_formKey.currentState!.validate()) _login(); // ✅ เรียก _login ที่นี่
+                            if (_formKey.currentState!.validate()) _login();
                           },
                     child: _loading
                         ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))

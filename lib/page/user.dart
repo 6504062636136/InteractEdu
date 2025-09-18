@@ -1,12 +1,15 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class User {
-  static Future<bool?> getsignin() async{
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    return pref.getBool("Sign-in");
+  static Future<bool?> getsignin() async {
+    SharedPreferences prefs = await SharedPreferences.
+    getInstance();
+    return prefs.getBool("Sign-in"); 
   }
-  static Future setsigin(bool signin) async{
+
+  static Future setsignin(bool signin) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    await pref.setBool("Sign-in",signin);
+    await prefs.setBool("Sign-in", signin); 
   }
 }
+

@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:interact/page/user.dart';
+import 'user.dart';
 
-
-const String kBaseUrl = 'http://192.168.56.1/flutter_login/register.php';
-
+//const String kBaseUrl = 'http://192.168.56.1/flutter_login/register.php';
+const String kBaseUrl = 'http://192.168.1.39/flutter_login/login.php'; 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({Key? key}) : super(key: key);
   @override
@@ -59,6 +60,8 @@ class _SignUpPageState extends State<SignUpPage> {
 
       final data = json.decode(resp.body);
       if (data is Map && data['status'] == 'ok') {
+        await User.setsignin(true);
+
         Navigator.pushReplacementNamed(context, 'home');
       } else {
         final msg = (data is Map ? (data['message'] ?? 'สมัครไม่สำเร็จ') : 'สมัครไม่สำเร็จ');
